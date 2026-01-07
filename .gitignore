@@ -6,3 +6,4 @@ test/*
 vllm-base/vllm-*
 .DS_Store
 .spec-workflow/
+.venv

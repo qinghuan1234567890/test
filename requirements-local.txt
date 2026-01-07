@@ -1,0 +1,28 @@
+# 基础数据处理与 Ray 相关
+ray
+pandas
+pyarrow
+runpod>=1.8,<2.0
+
+# HuggingFace 与模型相关
+huggingface-hub
+hf-transfer
+transformers>=4.57.0
+bitsandbytes>=0.45.0
+kernels
+torch==2.8.0
+
+# 类型与配置相关
+packaging
+typing-extensions>=4.8.0
+pydantic>=2.0.0
+pydantic-settings
+
+# Web 服务相关
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-dotenv>=1.0.0
+openai>=1.0.0
+
+# 推理加速相关
+vllm==0.11.0

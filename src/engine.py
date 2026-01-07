@@ -205,7 +205,13 @@ class OpenAIvLLMEngine(vLLMEngine):
             base_model_paths=self.base_model_paths,
             lora_modules=lora_list,
         )
-        await self.serving_models.init_static_loras()
+        
+        try:
+            await self.serving_models.init_static_loras()
+        except Exception as e:
+            logging.warning(f"Failed to initialize static LoRAs: {e}")
+            logging.warning("Continuing without LoRA support...")
+            self.lora_manager.available_loras = {}
         
         # Get chat template from vLLM tokenizer if available
         chat_template = None
