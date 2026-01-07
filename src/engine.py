@@ -12,13 +12,14 @@ from vllm.entrypoints.logger import RequestLogger
 from vllm.entrypoints.openai.serving_chat import OpenAIServingChat
 from vllm.entrypoints.openai.serving_completion import OpenAIServingCompletion
 from vllm.entrypoints.openai.protocol import ChatCompletionRequest, CompletionRequest, ErrorResponse
-from vllm.entrypoints.openai.serving_models import BaseModelPath, LoRAModulePath, OpenAIServingModels
+from vllm.entrypoints.openai.serving_models import BaseModelPath, OpenAIServingModels
 
 
 from utils import DummyRequest, JobInput, BatchSize, create_error_response
 from constants import DEFAULT_MAX_CONCURRENCY, DEFAULT_BATCH_SIZE, DEFAULT_BATCH_SIZE_GROWTH_FACTOR, DEFAULT_MIN_BATCH_SIZE
 from tokenizer import TokenizerWrapper
 from engine_args import get_engine_args
+from lora_manager import LoRAManager
 
 class vLLMEngine:
     def __init__(self, engine = None):
@@ -176,7 +177,11 @@ class OpenAIvLLMEngine(vLLMEngine):
         super().__init__(vllm_engine)
         self.served_model_name = os.getenv("OPENAI_SERVED_MODEL_NAME_OVERRIDE") or self.engine_args.model
         self.response_role = os.getenv("OPENAI_RESPONSE_ROLE") or "assistant"
-        self.lora_adapters = self._load_lora_adapters()
+
+        # 使用新的 LoRA 管理器
+        self.lora_manager = LoRAManager()
+        self.lora_adapters = self.lora_manager.available_loras
+
         asyncio.run(self._initialize_engines())
         # Handle both integer and boolean string values for RAW_OPENAI_OUTPUT
         raw_output_env = os.getenv("RAW_OPENAI_OUTPUT", "1")
@@ -185,33 +190,20 @@ class OpenAIvLLMEngine(vLLMEngine):
         else:
             self.raw_openai_output = bool(int(raw_output_env))
 
-    def _load_lora_adapters(self):
-        adapters = []
-        try:
-            adapters = json.loads(os.getenv("LORA_MODULES", '[]'))
-        except Exception as e:
-            logging.info(f"---Initialized adapter json load error: {e}")
-
-        for i, adapter in enumerate(adapters):
-            try:
-                adapters[i] = LoRAModulePath(**adapter)
-                logging.info(f"---Initialized adapter: {adapter}")
-            except Exception as e:
-                logging.info(f"---Initialized adapter not worked: {e}")
-                continue
-        return adapters
-
     async def _initialize_engines(self):
         self.model_config = await self.llm.get_model_config()
         self.base_model_paths = [
             BaseModelPath(name=self.engine_args.model, model_path=self.engine_args.model)
         ]
 
+        # 从 LoRA 管理器获取 LoRA 列表
+        lora_list = list(self.lora_manager.available_loras.values())
+
         self.serving_models = OpenAIServingModels(
             engine_client=self.llm,
             model_config=self.model_config,
             base_model_paths=self.base_model_paths,
-            lora_modules=self.lora_adapters,
+            lora_modules=lora_list,
         )
         await self.serving_models.init_static_loras()
         
@@ -263,7 +255,19 @@ class OpenAIvLLMEngine(vLLMEngine):
         elif openai_request.openai_route == "/v1/completions":
             request_class = CompletionRequest
             generator_function = self.completion_engine.create_completion
-        
+
+        # 验证 LoRA 请求
+        lora_name = openai_request.lora_name
+        if lora_name:
+            is_valid, error_msg = self.lora_manager.validate_lora_request(lora_name)
+            if not is_valid:
+                yield create_error_response(f"LoRA 请求无效: {error_msg}").model_dump()
+                return
+
+            # 覆盖 model 参数以使用指定的 LoRA
+            openai_request.openai_input["model"] = lora_name
+            logging.info(f"🎯 使用 LoRA: {lora_name}")
+
         try:
             request = request_class(
                 **openai_request.openai_input

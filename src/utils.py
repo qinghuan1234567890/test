@@ -49,6 +49,8 @@ class JobInput:
         self.max_batch_size = job.get("max_batch_size")
         self.apply_chat_template = job.get("apply_chat_template", False)
         self.use_openai_format = job.get("use_openai_format", False)
+        # LoRA 支持: 从请求中提取 lora_name 参数
+        self.lora_name = job.get("lora_name")  # 新增: 动态 LoRA 选择
         samp_param = job.get("sampling_params", {})
         if "max_tokens" not in samp_param:
             samp_param["max_tokens"] = 100
@@ -56,9 +58,9 @@ class JobInput:
         # self.sampling_params = SamplingParams(max_tokens=100, **job.get("sampling_params", {}))
         self.request_id = random_uuid()
         batch_size_growth_factor = job.get("batch_size_growth_factor")
-        self.batch_size_growth_factor = float(batch_size_growth_factor) if batch_size_growth_factor else None 
+        self.batch_size_growth_factor = float(batch_size_growth_factor) if batch_size_growth_factor else None
         min_batch_size = job.get("min_batch_size")
-        self.min_batch_size = int(min_batch_size) if min_batch_size else None 
+        self.min_batch_size = int(min_batch_size) if min_batch_size else None
         self.openai_route = job.get("openai_route")
         self.openai_input = job.get("openai_input")
 class DummyState:

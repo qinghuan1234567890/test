@@ -1,0 +1,50 @@
+{
+  "image": "your-dockerhub-username/custom-worker-vllm:qwen2.5-7b",
+  "name": "qwen2.5-7b-instruct-custom",
+  "env": [
+    {
+      "key": "MODEL_NAME",
+      "value": "qwen/qwen2.5-7b-instruct"
+    },
+    {
+      "key": "TRUST_REMOTE_CODE",
+      "value": "true"
+    },
+    {
+      "key": "MAX_MODEL_LEN",
+      "value": "32768"
+    },
+    {
+      "key": "GPU_MEMORY_UTILIZATION",
+      "value": "0.9"
+    },
+    {
+      "key": "MAX_NUM_SEQS",
+      "value": "128"
+    },
+    {
+      "key": "TENSOR_PARALLEL_SIZE",
+      "value": "1"
+    },
+    {
+      "key": "RAW_OPENAI_OUTPUT",
+      "value": "true"
+    },
+    {
+      "key": "DISABLE_LOG_REQUESTS",
+      "value": "true"
+    },
+    {
+      "key": "ENABLE_PREFIX_CACHING",
+      "value": "false"
+    },
+    {
+      "key": "OPENAI_SERVED_MODEL_NAME_OVERRIDE",
+      "value": "qwen2.5-7b"
+    }
+  ],
+  "gpuTypeId": "NVIDIA RTX 4000 Ada",
+  "containerDiskInGb": 30,
+  "minReplicas": 0,
+  "maxReplicas": 3
+}
