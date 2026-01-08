@@ -208,10 +208,13 @@ class OpenAIvLLMEngine(vLLMEngine):
         
         try:
             await self.serving_models.init_static_loras()
+            available_lora_names = list(self.lora_manager.available_loras.keys())
+            logging.info(f"Successfully initialized static LoRAs. Available LoRAs: {available_lora_names if available_lora_names else 'None'}")
         except Exception as e:
-            logging.warning(f"Failed to initialize static LoRAs: {e}")
-            logging.warning("Continuing without LoRA support...")
-            self.lora_manager.available_loras = {}
+            logging.error(f"Failed to initialize static LoRAs: {e}")
+            logging.warning("Some LoRAs may not be available. Check logs for details.")
+            # Don't clear all LoRAs - only the failed ones are removed by init_static_loras
+            # self.lora_manager.available_loras = {}  # Removed this line
         
         # Get chat template from vLLM tokenizer if available
         chat_template = None
@@ -262,28 +265,38 @@ class OpenAIvLLMEngine(vLLMEngine):
             request_class = CompletionRequest
             generator_function = self.completion_engine.create_completion
 
-        # 验证 LoRA 请求
-        lora_name = openai_request.lora_name
-        if lora_name:
-            is_valid, error_msg = self.lora_manager.validate_lora_request(lora_name)
+        # 验证 LoRA 请求 - 如果 model 参数是 LoRA 名称，验证其是否可用
+        model_name = openai_request.openai_input.get("model")
+        if model_name and model_name in self.lora_manager.available_loras:
+            is_valid, error_msg = self.lora_manager.validate_lora_request(model_name)
             if not is_valid:
                 yield create_error_response(f"LoRA 请求无效: {error_msg}").model_dump()
                 return
-
-            # 覆盖 model 参数以使用指定的 LoRA
-            openai_request.openai_input["model"] = lora_name
-            logging.info(f"🎯 使用 LoRA: {lora_name}")
+            logging.info(f"🎯 使用 LoRA: {model_name}")
 
         try:
             request = request_class(
                 **openai_request.openai_input
             )
+            logging.info(f"Request created successfully. Route: {openai_request.openai_route}, Model: {openai_request.openai_input.get('model')}")
         except Exception as e:
+            logging.error(f"Failed to create request: {e}. Route: {openai_request.openai_route}, Input: {openai_request.openai_input}")
             yield create_error_response(str(e)).model_dump()
             return
         
         dummy_request = DummyRequest()
-        response_generator = await generator_function(request, raw_request=dummy_request)
+        
+        try:
+            logging.info(f"Calling generator function. Route: {openai_request.openai_route}, Model: {openai_request.openai_input.get('model')}, Stream: {openai_request.openai_input.get('stream')}")
+            response_generator = await generator_function(request, raw_request=dummy_request)
+            logging.info(f"Generator function called successfully. Response type: {type(response_generator)}")
+        except Exception as e:
+            logging.error(f"Error calling generator function: {e}", exc_info=True)
+            logging.error(f"Error details - Route: {openai_request.openai_route}, Model: {openai_request.openai_input.get('model')}")
+            import traceback
+            logging.error(f"Full traceback:\n{traceback.format_exc()}")
+            yield create_error_response(f"Generator function failed: {str(e)}").model_dump()
+            return
 
         if not openai_request.openai_input.get("stream") or isinstance(response_generator, ErrorResponse):
             yield response_generator.model_dump()

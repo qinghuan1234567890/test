@@ -49,8 +49,6 @@ class JobInput:
         self.max_batch_size = job.get("max_batch_size")
         self.apply_chat_template = job.get("apply_chat_template", False)
         self.use_openai_format = job.get("use_openai_format", False)
-        # LoRA 支持: 从请求中提取 lora_name 参数
-        self.lora_name = job.get("lora_name")  # 新增: 动态 LoRA 选择
         samp_param = job.get("sampling_params", {})
         if "max_tokens" not in samp_param:
             samp_param["max_tokens"] = 100

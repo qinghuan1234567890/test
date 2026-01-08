@@ -40,7 +40,6 @@ class ChatCompletionRequest(BaseModel):
     stream: Optional[bool] = False
     top_p: Optional[float] = 1.0
     n: Optional[int] = 1
-    lora_name: Optional[str] = None
 
 @app.get("/v1/models")
 async def list_models():
@@ -57,8 +56,10 @@ async def list_models():
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/v1/chat/completions")
-async def chat_completions(request: ChatCompletionRequest):
+async def chat_completions(request: ChatCompletionRequest, http_request: Request):
     try:
+        request_body = await http_request.json()
+        
         job_input = JobInput({
             "messages": request.messages,
             "stream": request.stream,
@@ -69,8 +70,7 @@ async def chat_completions(request: ChatCompletionRequest):
                 "n": request.n
             },
             "openai_route": "/v1/chat/completions",
-            "openai_input": request.model_dump(),
-            "lora_name": request.lora_name
+            "openai_input": request.model_dump()
         })
         
         if request.stream:

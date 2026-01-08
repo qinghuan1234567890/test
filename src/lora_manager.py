@@ -24,8 +24,13 @@ class LoRAManager:
     def _load_lora_config(self):
         """
         从环境变量加载 LoRA 配置
-        环境变量格式: LORA_MODULES='[{"name": "lora1", "path": "/path/to/lora1"}, ...]'
         """
+        enable_lora = os.getenv("ENABLE_LORA", "False").lower() == "true"
+        
+        if not enable_lora:
+            logging.info("📦 LoRA 功能未启用 (ENABLE_LORA=false)")
+            return
+        
         try:
             lora_modules_json = os.getenv("LORA_MODULES", "[]")
             lora_configs = json.loads(lora_modules_json)
