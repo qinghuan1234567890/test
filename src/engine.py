@@ -265,14 +265,23 @@ class OpenAIvLLMEngine(vLLMEngine):
             request_class = CompletionRequest
             generator_function = self.completion_engine.create_completion
 
-        # 验证 LoRA 请求 - 如果 model 参数是 LoRA 名称，验证其是否可用
+        # 验证 LoRA 请求 - 支持运行时动态加载 HuggingFace 适配器
         model_name = openai_request.openai_input.get("model")
-        if model_name and model_name in self.lora_manager.available_loras:
-            is_valid, error_msg = self.lora_manager.validate_lora_request(model_name)
-            if not is_valid:
-                yield create_error_response(f"LoRA 请求无效: {error_msg}").model_dump()
-                return
-            logging.info(f"🎯 使用 LoRA: {model_name}")
+
+        # 检查 model 参数是否是 LoRA 请求
+        # 判断标准: 1) 在 available_loras 中,或 2) 包含 "/" (HuggingFace 格式)
+        if model_name:
+            is_lora_request = (
+                model_name in self.lora_manager.available_loras or  # 已注册的 LoRA
+                "/" in model_name  # HuggingFace 格式 (如 "username/repo-name")
+            )
+
+            if is_lora_request:
+                is_valid, error_msg = self.lora_manager.validate_lora_request(model_name)
+                if not is_valid:
+                    yield create_error_response(f"LoRA 请求无效: {error_msg}").model_dump()
+                    return
+                logging.info(f"🎯 使用 LoRA: {model_name}")
 
         try:
             request = request_class(

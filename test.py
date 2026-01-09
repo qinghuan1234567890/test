@@ -7,7 +7,6 @@ payload = {
     "messages": [
         {"role": "user", "content": "hi"}
     ],
-    # "lora_name": "shenghuanjiuer/fr-lora-mini",
     "temperature": 0.7,
 }
 
@@ -20,7 +19,6 @@ payload_1 = {
     "messages": [
         {"role": "user", "content": "Please answer ONLY in French. Introduce Paris."}
     ],
-    # "lora_name": "shenghuanjiuer/fr-lora-mini-1",
     "temperature": 0.7,
 }
 
