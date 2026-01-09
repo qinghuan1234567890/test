@@ -123,7 +123,8 @@ async def chat_completions(request: Request):
         body = await request.json()
 
         # 创建 JobInput 对象
-        job_input = JobInput(body)
+        # 注意: JobInput 期望 openai_input 字段包含实际的 OpenAI 请求体
+        job_input = JobInput({"openai_input": body})
         job_input.openai_route = "/v1/chat/completions"
 
         # 生成响应
@@ -169,7 +170,8 @@ async def completions(request: Request):
         body = await request.json()
 
         # 创建 JobInput 对象
-        job_input = JobInput(body)
+        # 注意: JobInput 期望 openai_input 字段包含实际的 OpenAI 请求体
+        job_input = JobInput({"openai_input": body})
         job_input.openai_route = "/v1/completions"
 
         # 生成响应
