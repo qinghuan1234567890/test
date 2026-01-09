@@ -181,6 +181,7 @@ class OpenAIvLLMEngine(vLLMEngine):
         # 使用新的 LoRA 管理器
         self.lora_manager = LoRAManager()
         self.lora_adapters = self.lora_manager.available_loras
+        print("# 使用新的 LoRA 管理器")
 
         asyncio.run(self._initialize_engines())
         # Handle both integer and boolean string values for RAW_OPENAI_OUTPUT
