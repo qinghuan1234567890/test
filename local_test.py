@@ -16,7 +16,7 @@ except Exception as e:
 print("\n=== 测试聊天补全 ===")
 try:
     response = client.chat.completions.create(
-        model="Qwen/Qwen2.5-0.5B-Instruct",
+        model="lora1",
         messages=[{"role": "user", "content": "你好，请介绍一下你自己"}],
         temperature=0.7,
         max_tokens=100

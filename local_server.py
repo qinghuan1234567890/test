@@ -34,6 +34,7 @@ OpenAIvLLMEngine = OpenAIvLLMEngine(vllm_engine)
 
 class ChatCompletionRequest(BaseModel):
     model: str
+    lora_name: Optional[str] = None
     messages: list
     temperature: Optional[float] = 0.7
     max_tokens: Optional[int] = 100
@@ -60,7 +61,10 @@ async def chat_completions(request: ChatCompletionRequest, http_request: Request
     try:
         request_body = await http_request.json()
         
+        model_to_use = request.lora_name if request.lora_name else request.model
+        
         job_input = JobInput({
+            "model": model_to_use,
             "messages": request.messages,
             "stream": request.stream,
             "sampling_params": {
@@ -79,23 +83,49 @@ async def chat_completions(request: ChatCompletionRequest, http_request: Request
                     if isinstance(batch, dict) and "error" in batch:
                         yield f"data: {json.dumps(batch)}\n\n"
                         return
-                    
-                    if isinstance(batch, list):
-                        for item in batch:
-                            yield f"data: {json.dumps(item)}\n\n"
-                    else:
-                        yield f"data: {json.dumps(batch)}\n\n"
+                    yield f"data: {json.dumps(batch)}\n\n"
                 yield "data: [DONE]\n\n"
             
             return StreamingResponse(generate_stream(), media_type="text/event-stream")
         else:
             async for result in OpenAIvLLMEngine.generate(job_input):
+                # OpenAI-style error
                 if isinstance(result, dict) and "error" in result:
-                    raise HTTPException(status_code=400, detail=result["error"])
+                    return JSONResponse(
+                        status_code=result["error"].get("code", 400),
+                        content={"error": result["error"]},
+                    )
+
+                # engine-style error（你现在遇到的）
+                if isinstance(result, dict) and "message" in result and "code" in result:
+                    return JSONResponse(
+                        status_code=result["code"],
+                        content={
+                            "error": {
+                                "message": result["message"],
+                                "type": "RequestError",
+                                "code": result["code"],
+                            }
+                        },
+                    )
+
                 return JSONResponse(content=result)
+
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error in chat completions: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error in chat completions")
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "message": str(e),
+                    "type": e.__class__.__name__,
+                    "code": 500,
+                }
+            },
+        )
+
 
 @app.get("/health")
 async def health_check():

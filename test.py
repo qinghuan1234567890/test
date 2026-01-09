@@ -1,27 +1,33 @@
-# from peft import PeftModel
-# from transformers import AutoModelForCausalLM
+import requests
 
-# model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen2.5-0.5B-Instruct")
-# model = PeftModel.from_pretrained(model, "shenghuanjiuer/fr-lora-mini")
-# model.print_trainable_parameters()
+url = "http://127.0.0.1:8000/v1/chat/completions"
+
+payload = {
+    "model": "shenghuanjiuer/fr-lora-mini",
+    "messages": [
+        {"role": "user", "content": "hi"}
+    ],
+    # "lora_name": "shenghuanjiuer/fr-lora-mini",
+    "temperature": 0.7,
+}
+
+resp = requests.post(url, json=payload, timeout=300)
+print(resp.json())
 
 
-from peft import PeftModel
-from transformers import AutoModelForCausalLM
+payload_1 = {
+    "model": "shenghuanjiuer/fr-lora-mini-1",
+    "messages": [
+        {"role": "user", "content": "Please answer ONLY in French. Introduce Paris."}
+    ],
+    # "lora_name": "shenghuanjiuer/fr-lora-mini-1",
+    "temperature": 0.7,
+}
 
-base = AutoModelForCausalLM.from_pretrained(
-    "Qwen/Qwen2.5-0.5B-Instruct",
-    torch_dtype="float16",
-    trust_remote_code=True
-)
+resp_1 = requests.post(url, json=payload_1, timeout=300)
+print(resp_1.json())
 
-model = PeftModel.from_pretrained(base, "shenghuanjiuer/fr-lora-mini")
+url_1 = "http://127.0.0.1:8000/v1/models"
 
-found = False
-for name, _ in model.named_parameters():
-    if "lora_" in name:
-        print("FOUND:", name)
-        found = True
-
-print("Has LoRA params:", found)
-
+resp_2 = requests.get(url_1, timeout=60)
+print(resp_2.json())
