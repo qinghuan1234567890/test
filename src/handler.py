@@ -12,10 +12,6 @@ from engine import vLLMEngine, OpenAIvLLMEngine
 os.environ["VLLM_ALLOW_RUNTIME_LORA_UPDATING"] = "True"
 os.environ["VLLM_DISABLE_USAGE_STATS"] = "1"
 
-# 将项目根目录添加到 Python 路径,确保可以导入 hf_lora_resolver
-project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if project_root not in sys.path:
-    sys.path.insert(0, project_root)
 
 # 注册 HuggingFace LoRA resolver
 try:
