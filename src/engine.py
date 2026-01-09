@@ -181,9 +181,21 @@ class OpenAIvLLMEngine(vLLMEngine):
         # 使用新的 LoRA 管理器
         self.lora_manager = LoRAManager()
         self.lora_adapters = self.lora_manager.available_loras
-        print("# 使用新的 LoRA 管理器")
+        logging.info("使用纯动态 LoRA 管理器")
 
-        asyncio.run(self._initialize_engines())
+        # 检查是否已有运行中的事件循环
+        try:
+            asyncio.get_running_loop()
+            # 如果有运行中的循环，说明在异步环境中（如 FastAPI lifespan）
+            # 需要延迟初始化
+            logging.info("检测到运行中的事件循环，将延迟初始化 OpenAI 引擎")
+            self._initialized = False
+        except RuntimeError:
+            # 没有运行中的循环，可以安全初始化（如 handler.py 的同步环境）
+            logging.info("同步环境，立即初始化 OpenAI 引擎")
+            asyncio.run(self._initialize_engines())
+            self._initialized = True
+
         # Handle both integer and boolean string values for RAW_OPENAI_OUTPUT
         raw_output_env = os.getenv("RAW_OPENAI_OUTPUT", "1")
         if raw_output_env.lower() in ('true', 'false'):
@@ -192,58 +204,75 @@ class OpenAIvLLMEngine(vLLMEngine):
             self.raw_openai_output = bool(int(raw_output_env))
 
     async def _initialize_engines(self):
+        """初始化 OpenAI 兼容的引擎组件"""
         self.model_config = await self.llm.get_model_config()
         self.base_model_paths = [
             BaseModelPath(name=self.engine_args.model, model_path=self.engine_args.model)
         ]
 
         # 从 LoRA 管理器获取 LoRA 列表
+        # 在纯动态模式下，启动时可能为空，这是正常的
         lora_list = list(self.lora_manager.available_loras.values())
 
+        if lora_list:
+            logging.info(f"初始化 {len(lora_list)} 个预配置的 LoRA")
+        else:
+            logging.info("纯动态模式：启动时无预配置 LoRA，将在运行时动态加载")
+
+        # 创建 OpenAIServingModels，传入空列表也是可以的
         self.serving_models = OpenAIServingModels(
             engine_client=self.llm,
             model_config=self.model_config,
             base_model_paths=self.base_model_paths,
-            lora_modules=lora_list,
+            lora_modules=lora_list,  # 可以为空列表
         )
-        
-        try:
-            await self.serving_models.init_static_loras()
-            available_lora_names = list(self.lora_manager.available_loras.keys())
-            logging.info(f"Successfully initialized static LoRAs. Available LoRAs: {available_lora_names if available_lora_names else 'None'}")
-        except Exception as e:
-            logging.error(f"Failed to initialize static LoRAs: {e}")
-            logging.warning("Some LoRAs may not be available. Check logs for details.")
-            # Don't clear all LoRAs - only the failed ones are removed by init_static_loras
-            # self.lora_manager.available_loras = {}  # Removed this line
-        
+
+        # 尝试初始化静态 LoRA（如果有配置的话）
+        if lora_list:
+            try:
+                await self.serving_models.init_static_loras()
+                available_lora_names = list(self.lora_manager.available_loras.keys())
+                logging.info(f"成功初始化静态 LoRA: {available_lora_names}")
+            except Exception as e:
+                logging.error(f"静态 LoRA 初始化失败: {e}")
+                logging.warning("部分 LoRA 可能不可用")
+        else:
+            logging.info("跳过静态 LoRA 初始化（纯动态模式）")
+
         # Get chat template from vLLM tokenizer if available
         chat_template = None
         if self.tokenizer and hasattr(self.tokenizer, 'tokenizer'):
             chat_template = self.tokenizer.tokenizer.chat_template
-        
+
         self.chat_engine = OpenAIServingChat(
-            engine_client=self.llm, 
+            engine_client=self.llm,
             model_config=self.model_config,
             models=self.serving_models,
             response_role=self.response_role,
             request_logger=None,
             chat_template=chat_template,
             chat_template_content_format="auto",
-            # enable_reasoning=os.getenv('ENABLE_REASONING', 'false').lower() == 'true',
-            reasoning_parser= os.getenv('REASONING_PARSER', "") or None,
-            # return_token_as_token_ids=False,
+            reasoning_parser=os.getenv('REASONING_PARSER', "") or None,
             enable_auto_tools=os.getenv('ENABLE_AUTO_TOOL_CHOICE', 'false').lower() == 'true',
             tool_parser=os.getenv('TOOL_CALL_PARSER', "") or None,
             enable_prompt_tokens_details=False
         )
         self.completion_engine = OpenAIServingCompletion(
-            engine_client=self.llm, 
+            engine_client=self.llm,
             model_config=self.model_config,
             models=self.serving_models,
             request_logger=None,
-            # return_token_as_token_ids=False,
         )
+
+        # 标记初始化完成
+        self._initialized = True
+        logging.info("OpenAI 引擎初始化完成")
+
+    async def ensure_initialized(self):
+        """确保引擎已初始化（用于延迟初始化场景）"""
+        if not getattr(self, '_initialized', False):
+            logging.info("执行延迟初始化...")
+            await self._initialize_engines()
     
     async def generate(self, openai_request: JobInput):
         if openai_request.openai_route == "/v1/models":

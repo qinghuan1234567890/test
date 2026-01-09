@@ -48,7 +48,15 @@ async def lifespan(app: FastAPI):
     # 初始化引擎
     logger.info("🚀 [DevServer] 正在初始化 vLLM 引擎...")
     vllm_engine = vLLMEngine()
+
+    # 创建 OpenAI 引擎（延迟初始化）
     openai_engine = OpenAIvLLMEngine(vllm_engine)
+
+    # 在异步上下文中完成初始化
+    if not getattr(openai_engine, '_initialized', False):
+        logger.info("🔄 [DevServer] 执行延迟初始化...")
+        await openai_engine._initialize_engines()
+
     logger.info("✅ [DevServer] vLLM 引擎初始化完成")
 
     yield
@@ -85,6 +93,9 @@ async def list_models():
             content={"error": "Engine not initialized"}
         )
 
+    # 确保引擎已初始化
+    await openai_engine.ensure_initialized()
+
     try:
         models = await openai_engine._handle_model_request()
         return models
@@ -103,6 +114,9 @@ async def chat_completions(request: Request):
             status_code=503,
             content={"error": "Engine not initialized"}
         )
+
+    # 确保引擎已初始化
+    await openai_engine.ensure_initialized()
 
     try:
         # 解析请求
@@ -146,6 +160,9 @@ async def completions(request: Request):
             status_code=503,
             content={"error": "Engine not initialized"}
         )
+
+    # 确保引擎已初始化
+    await openai_engine.ensure_initialized()
 
     try:
         # 解析请求
