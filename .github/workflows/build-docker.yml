@@ -1,0 +1,114 @@
+name: Build and Push Docker Image
+
+# 触发条件
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*.*.*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:  # 允许手动触发
+
+env:
+  DOCKER_IMAGE: shenghuanjiuer/vllm-lora-worker
+  # 如果使用 GitHub Container Registry，改为：
+  # DOCKER_IMAGE: ghcr.io/${{ github.repository_owner }}/vllm-lora-worker
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+
+    steps:
+      # ============================================================
+      # 步骤 1: 检出代码
+      # ============================================================
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ============================================================
+      # 步骤 2: 设置 QEMU（支持多平台构建）
+      # ============================================================
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      # ============================================================
+      # 步骤 3: 设置 Docker Buildx
+      # ============================================================
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # ============================================================
+      # 步骤 4: 登录到 Docker Hub
+      # ============================================================
+      - name: Login to Docker Hub
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # 如果使用 GitHub Container Registry，用这个替代上面的步骤：
+      # - name: Login to GitHub Container Registry
+      #   if: github.event_name != 'pull_request'
+      #   uses: docker/login-action@v3
+      #   with:
+      #     registry: ghcr.io
+      #     username: ${{ github.actor }}
+      #     password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ============================================================
+      # 步骤 5: 提取 Docker 元数据（标签、标签等）
+      # ============================================================
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.DOCKER_IMAGE }}
+          tags: |
+            # 分支名
+            type=ref,event=branch
+            # PR 编号
+            type=ref,event=pr
+            # 语义化版本标签
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            # 最新标签（main 分支）
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # ============================================================
+      # 步骤 6: 构建并推送 Docker 镜像
+      # ============================================================
+      - name: Build and push Docker image
+        id: build-and-push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          # 多平台构建（可选，会增加构建时间）
+          # platforms: linux/amd64,linux/amd64/v2
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # 使用 GitHub Actions 缓存
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          # 构建参数（可选）
+          build-args: |
+            MODEL_NAME=
+            BASE_PATH=/workspace
+
+      # ============================================================
+      # 步骤 7: 输出镜像信息
+      # ============================================================
+      - name: Image digest
+        run: |
+          echo "镜像已成功构建并推送！"
+          echo "Digest: ${{ steps.build-and-push.outputs.digest }}"
+          echo "Tags: ${{ steps.meta.outputs.tags }}"

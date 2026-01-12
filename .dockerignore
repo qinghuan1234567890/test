@@ -1,0 +1,60 @@
+# Git 相关
+.git
+.gitignore
+.github
+
+# Python 缓存
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# 虚拟环境
+venv/
+env/
+ENV/
+
+# IDE 配置
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 测试文件
+test_*.py
+tests/
+.pytest_cache/
+
+# 开发相关
+dev_server.py
+requirements-local.txt
+.env
+.env.local
+
+# 文档
+README.md
+LICENSE
+docs/
+public/
+
+# CI/CD
+.runpod/
+
+# Docker 相关
+docker-bake.hcl
+Dockerfile.*
+
+# 构建工具
+builder/
+
+# 日志
+*.log
+
+# 临时文件
+*.tmp
+.cache/
