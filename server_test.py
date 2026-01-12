@@ -1,8 +1,8 @@
 from openai import OpenAI
 
 client = OpenAI(
-    api_key="rpa_USP29YWXX4TJZIN928WQMH4M83WCXOAPGO4NE3XLabnqpk",
-    base_url="https://api.runpod.ai/v2/nfuh8a2jed3nz5/openai/v1",
+    api_key="your_api_key ",
+    base_url="https://api.runpod.ai/v2/your_worker_id/openai/v1",
 )
 
 # # 使用基础模型
