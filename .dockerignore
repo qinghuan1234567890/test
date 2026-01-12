@@ -49,8 +49,9 @@ public/
 docker-bake.hcl
 Dockerfile.*
 
-# 构建工具
-builder/
+# 构建工具（保留 requirements.txt）
+builder/*
+!builder/requirements.txt
 
 # 日志
 *.log
